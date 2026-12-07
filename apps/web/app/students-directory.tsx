@@ -145,18 +145,18 @@ export function StudentsDirectory({api, context, academic, refresh, openSetup}: 
     {page?.total === 0 && <p className="muted">No students match these filters.</p>}
     {!!page?.items.length && <div className="directory-table-wrap" role="region" aria-label="Student directory table" tabIndex={0}>
       <table className="directory-table">
-        <thead><tr><th scope="col">Student</th><th scope="col">Admission no.</th><th scope="col">Section</th><th scope="col">Branch</th><th scope="col">Academic year</th><th scope="col">Placement</th></tr></thead>
+        <thead><tr><th scope="col">Student</th><th scope="col">Admission no.</th><th scope="col">Parent mobile</th><th scope="col">Section</th><th scope="col">Branch</th><th scope="col">Academic year</th><th scope="col">Placement</th></tr></thead>
         {[...groups].map(([grade, rows]) => <tbody key={grade}>
-          <tr className="directory-grade"><th scope="rowgroup" colSpan={6}>{grade}</th></tr>
+          <tr className="directory-grade"><th scope="rowgroup" colSpan={7}>{grade}</th></tr>
           {rows.map(student => <Fragment key={student.id}><tr>
             <th scope="row"><span className="student-line">{student.has_photo
               ? <img className="student-face" alt="" src={"/api/school/student-photo?" + new URLSearchParams({student_id: student.id})}/>
-              : <span className="student-face" aria-hidden="true">{student.name.slice(0, 1)}</span>}{student.name}{student.mobile ? <span className="muted"> · {student.mobile}</span> : null}</span></th><td>{student.admission_number}</td><td>{student.section_name ?? "—"}</td>
+              : <span className="student-face" aria-hidden="true">{student.name.slice(0, 1)}</span>}{student.name}</span></th><td>{student.admission_number}</td><td>{student.mobile ?? "—"}</td><td>{student.section_name ?? "—"}</td>
             <td>{branches.get(student.branch_id) ?? "—"}</td><td>{years.get(student.year_id) ?? "—"}</td>
             <td><button className="secondary" disabled={busy} aria-expanded={editing?.id === student.id} aria-label={"Edit placement for " + student.name}
               onClick={() => setEditing(editing?.id === student.id ? undefined : student)}>Edit</button></td>
           </tr>
-          {editing?.id === student.id && <tr><td colSpan={6}>
+          {editing?.id === student.id && <tr><td colSpan={7}>
             {placementOptions.length ? <form className="placement" onSubmit={event => void mutate(event, async data => {
               await api.placeStudent(student.id, String(data.get("placement")));
               const photo = data.get("photo");
@@ -175,9 +175,11 @@ export function StudentsDirectory({api, context, academic, refresh, openSetup}: 
               const photo = data.get("photo");
               if (!(photo instanceof File) || !photo.size) throw new Error("Choose a student photograph.");
               await api.saveStudentPhoto(student.id, await encodeAttachment(photo));
+              await api.saveStudentMobile(student.id, String(data.get("mobile")));
               setEditing(undefined);
             }, "Photograph saved.")}>
               <p className="muted">Set up a class and section for this student’s branch and academic year first.</p>
+              <label>Parent mobile<input name="mobile" inputMode="numeric" minLength={10} maxLength={16} defaultValue={student.mobile ?? ""} required/></label>
               <label>{student.has_photo ? "Replace photograph" : "Photograph"}<input name="photo" type="file" accept="image/png,image/jpeg" required/></label>
               <button className="primary" disabled={busy}>Save photograph</button>
             </form>}

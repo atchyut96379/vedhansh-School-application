@@ -388,6 +388,13 @@ def save_student_photo(db: Session, institution: UUID, student_id: UUID, encoded
         photo.content = contents
 
 
+def stored_mobile(value: str | None):
+    try:
+        return normalize_mobile(value)
+    except HTTPException:
+        return None
+
+
 def normalize_mobile(value: str | None):
     digits = re.sub(r"\D", "", value or "")
     if digits.startswith("91") and len(digits) == 12:
@@ -2034,7 +2041,7 @@ def enroll_application(body: ApplicationEnrollment, db: DB, institution: Admin):
     if (section.branch_id, section.year_id) != (application.branch_id, application.year_id):
         raise HTTPException(422, "Select a section from the application’s branch and academic year")
     student = Student(institution_id=institution, name=application.name, admission_number=next_admission_number(db, institution),
-                      branch_id=section.branch_id, year_id=section.year_id)
+                      mobile=stored_mobile(application.phone), branch_id=section.branch_id, year_id=section.year_id)
     db.add(student)
     db.flush()
     db.add(Enrollment(student_id=student.id, institution_id=institution, branch_id=section.branch_id,

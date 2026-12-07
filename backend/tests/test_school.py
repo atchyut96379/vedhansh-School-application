@@ -1211,7 +1211,7 @@ def test_admissions_public_tracking_review_and_enrollment(school_client):
 
     application = {"institution_id": school_id, "branch_id": branch, "year_id": year, "kind": "enquiry",
                    "name": "Example Applicant", "guardian_name": "Example Guardian", "email": "apply@example.test",
-                   "phone": "1234567890", "requested_grade": "Grade 1"}
+                   "phone": "9876543210", "requested_grade": "Grade 1"}
 
     def apply(**changes):
         return client.post(base + "admission-applications", json={**application, **changes})
@@ -1272,6 +1272,7 @@ def test_admissions_public_tracking_review_and_enrollment(school_client):
     assert enroll(wrong_section).status_code == 422
     enrolled = enroll()
     assert enrolled.status_code == 200 and enrolled.json()["section_id"] == section
+    assert enrolled.json()["mobile"] == "9876543210"
     assert enrolled.json()["admission_number"].endswith("0001")
     assert enroll().json()["id"] == enrolled.json()["id"]
     assert track().json()["status"] == "enrolled"
