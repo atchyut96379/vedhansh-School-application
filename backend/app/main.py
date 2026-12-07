@@ -313,6 +313,9 @@ class DirectoryStudent(StudentRecord):
 class FamilyStudent(BaseModel):
     id: UUID
     name: str
+    admission_number: str
+    grade: str | None = None
+    section_name: str | None = None
     has_photo: bool = False
 
 
@@ -1075,12 +1078,18 @@ def portal_students(auth: StaffSession):
 
 @app.get("/api/v1/family", response_model=list[FamilyStudent])
 def family(db: DB, auth: Auth):
+    linked = portal_students(auth).subquery()
     rows = db.execute(
-        portal_students(auth).add_columns(StudentPhoto.student_id.is_not(None).label("has_photo"))
+        select(linked.c.id, linked.c.name, Student.admission_number, SchoolClass.name.label("grade"),
+               Section.name.label("section_name"), StudentPhoto.student_id.is_not(None).label("has_photo"))
+        .join(Student, Student.id == linked.c.id)
+        .outerjoin(Enrollment, Enrollment.student_id == Student.id)
+        .outerjoin(Section, Section.id == Enrollment.section_id)
+        .outerjoin(SchoolClass, SchoolClass.id == Section.class_id)
         .outerjoin(StudentPhoto, StudentPhoto.student_id == Student.id)
         .order_by(Student.name, Student.id)
     ).mappings()
-    return [FamilyStudent(id=row["id"], name=row["name"], has_photo=bool(row["has_photo"])) for row in rows]
+    return [FamilyStudent.model_validate(row) for row in rows]
 
 
 def approved_leave_register_days(institution: UUID, section_id: UUID, student_id: UUID):

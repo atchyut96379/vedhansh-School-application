@@ -1027,7 +1027,10 @@ def test_guardian_can_only_read_linked_children(school_client, monkeypatch):
     assert put("exam-marks", teacher, exam_id=exam_id, marks={child: 20}).status_code == 409
     assert put("exam-publication", exam_id=exam_id, published=False).status_code == 204
     assert read_child(child).json()["exam_results"] == []
-    assert client.get(base + "family", headers=guardian).json() == [{"id": child, "name": "Linked Student"}]
+    assert client.get(base + "family", headers=guardian).json() == [{
+        "id": child, "name": "Linked Student", "admission_number": "S1",
+        "grade": "Grade 7", "section_name": "A", "has_photo": False,
+    }]
     assert family_marks() == {"2026-12-05": "present", leave["ends_on"]: "present"}
     assert read_child(peer).status_code == 404
     assert put("guardian-link", **{**link, "linked": False}).status_code == 204

@@ -183,9 +183,9 @@ export function FamilyPanel({api, schoolName, studentLogin, accountId}: {api: Cl
   </div>;
   if (!selected) return <section className="card">
     <p className="eyebrow">{schoolName}</p>
-    <h2>Choose a student</h2>
     <div className="child-cards">{children.map(child => <button key={child.id} type="button" onClick={() => setSelected(child.id)}>
-      <StudentFace child={child}/><strong>{child.name}</strong>
+      <StudentFace child={child}/>
+      <span><strong>{child.name}</strong><small>{[child.grade, child.section_name].filter(Boolean).join(" · ")}</small><small>{child.admission_number}</small></span>
     </button>)}</div>
   </section>;
 
@@ -194,7 +194,7 @@ export function FamilyPanel({api, schoolName, studentLogin, accountId}: {api: Cl
   return <div className="attendance-workspace">
     <div className="card" style={{display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center"}}>
       <div className="student-line">{student && <StudentFace child={student}/>}<div><p className="eyebrow">{schoolName}</p><h2>{screen ? parentGroups.flatMap(group => group.tiles).find(([, id]) => id === screen)?.[0] : studentName}</h2></div></div>
-      <button className="secondary" type="button" onClick={() => screen ? setScreen("") : setSelected("")}>{screen ? "Home" : "Change student"}</button>
+      <button className="secondary" type="button" onClick={() => screen ? setScreen("") : setSelected("")}>{screen ? "Modules" : "Students"}</button>
     </div>
     {!screen && <div className="parent-home">{parentGroups.map(group => <section key={group.title} className="parent-group">
       <h2>{group.title}</h2>

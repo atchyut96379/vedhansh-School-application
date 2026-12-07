@@ -32,7 +32,7 @@ export function MobileFamily({base, token, theme, studentLogin, accountId}: {bas
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    api.family().then(rows => { if (active) { setChildren(rows); setSelected(rows[0]?.id ?? ""); } })
+    api.family().then(rows => { if (active) setChildren(rows); })
       .catch(error => { if (active) setError(message(error)); });
     return () => { active = false; };
   }, [api]);
@@ -51,7 +51,7 @@ export function MobileFamily({base, token, theme, studentLogin, accountId}: {bas
     setIntro(introSlides.length);
   }
   const onIntro = intro !== null && intro < introSlides.length;
-  useAndroidBack(onIntro ? intro > 0 : Boolean(screen) || (Boolean(selected) && (children?.length ?? 0) > 1), () => {
+  useAndroidBack(onIntro ? intro > 0 : Boolean(screen) || Boolean(selected), () => {
     if (intro !== null && intro < introSlides.length) setIntro(current => (current ?? 1) - 1);
     else if (screen) setScreen("");
     else setSelected("");
@@ -67,22 +67,23 @@ export function MobileFamily({base, token, theme, studentLogin, accountId}: {bas
     </View>
   </View>;
 
-  return <View style={[styles.card, {backgroundColor: theme.panel, borderColor: theme.border}]}>
-    <Text accessibilityRole="header" style={[styles.title, {color: theme.ink}]}>{studentLogin ? "Student portal" : "Family portal"}</Text>
+  return <View style={{gap: 12}}>
     {!!error && <Text accessibilityRole="alert" style={{color: theme.ink}}>{error}</Text>}
     {!children && !error && <ActivityIndicator accessibilityLabel="Loading linked students"/>}
     {children?.length === 0 && <Text style={{color: theme.muted}}>Ask the school office to link your student account.</Text>}
-    {!selected && children?.map(child => <Pressable key={child.id} accessibilityRole="button" onPress={() => setSelected(child.id)} style={[styles.studentChoice, {borderColor: theme.border}]}>
-      <StudentPortrait child={child} base={base} token={token} theme={theme}/>
-      <Text style={{color: theme.ink, fontWeight: "700", flex: 1}}>{child.name}</Text>
+    {!selected && children?.map(child => <Pressable key={child.id} accessibilityRole="button" onPress={() => { setScreen(""); setSelected(child.id); }} style={styles.studentCard}>
+      <StudentPortrait child={child} base={base} token={token}/>
+      <View style={{flex: 1, gap: 2}}>
+        <Text style={styles.studentName}>{child.name}</Text>
+        {!!(child.grade || child.section_name) && <Text style={styles.studentMeta}>{[child.grade, child.section_name].filter(Boolean).join(" · ")}</Text>}
+        <Text style={styles.studentMeta}>{child.admission_number}</Text>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={26} color="#ffffff"/>
     </Pressable>)}
     {!!selected && <>
-      <View style={styles.studentChoice}>
-        <StudentPortrait child={children?.find(child => child.id === selected)} base={base} token={token} theme={theme}/>
-        <Text style={{color: theme.ink, fontWeight: "800", flex: 1}}>{children?.find(child => child.id === selected)?.name}</Text>
-      </View>
-      <Pressable accessibilityRole="button" onPress={() => screen ? setScreen("") : setSelected("")} style={[styles.button, {backgroundColor: "#d7e2f2"}]}>
-        <Text style={{color: theme.ink, fontWeight: "700", textAlign: "center"}}>{screen ? "Home" : "Change student"}</Text>
+      <Pressable accessibilityRole="button" onPress={() => screen ? setScreen("") : setSelected("")} style={styles.moduleBack}>
+        <MaterialCommunityIcons name="chevron-left" size={22} color={theme.ink}/>
+        <Text style={{color: theme.ink, fontWeight: "700"}}>{screen ? "Modules" : "Students"}</Text>
       </Pressable>
       {!screen && <ParentHome theme={theme} open={setScreen}/>}
       {!!screen && <ChildView key={selected + screen} api={api} id={selected} theme={theme} studentLogin={studentLogin} base={base} token={token} screen={screen}/>}
@@ -121,9 +122,9 @@ const mobileGroups: {title: string; tiles: [string, string][]}[] = [
   {title: "Help", tiles: [["Raise a concern", "concerns"], ["Help us improve", "feedback"]]},
 ];
 
-function StudentPortrait({child, base, token, theme}: {child?: FamilyStudent; base: string; token: string; theme: Theme}) {
+function StudentPortrait({child, base, token}: {child?: FamilyStudent; base: string; token: string}) {
   const letter = child?.name.slice(0, 1) ?? "?";
-  if (!child?.has_photo) return <View style={[styles.portrait, {backgroundColor: "#d9f4ec"}]}><Text style={{color: "#185e56", fontWeight: "800"}}>{letter}</Text></View>;
+  if (!child?.has_photo) return <View style={[styles.portrait, {backgroundColor: "#d9f4ec"}]}><Text style={{color: "#185e56", fontWeight: "800", fontSize: 20}}>{letter}</Text></View>;
   return <Image accessibilityIgnoresInvertColors source={{
     uri: base + "/student-photo?" + new URLSearchParams({student_id: child.id}).toString(),
     headers: {Authorization: "Bearer " + token},
@@ -464,6 +465,9 @@ const styles = StyleSheet.create({
   button: {minHeight: 44, backgroundColor: "#294fa3", borderRadius: 10, padding: 10, justifyContent: "center"},
   selected: {backgroundColor: "#166d62"},
   buttonText: {color: "#fff", fontWeight: "700", textAlign: "center"},
-  studentChoice: {minHeight: 56, borderWidth: 1, borderColor: "transparent", borderRadius: 14, padding: 8, flexDirection: "row", alignItems: "center", gap: 10},
-  portrait: {width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center"},
+  studentCard: {minHeight: 92, borderRadius: 16, padding: 14, backgroundColor: "#1d4e89", flexDirection: "row", alignItems: "center", gap: 12},
+  studentName: {color: "#ffffff", fontWeight: "800", fontSize: 16},
+  studentMeta: {color: "#d6e4f5", fontSize: 13},
+  moduleBack: {minHeight: 40, flexDirection: "row", alignItems: "center", gap: 2},
+  portrait: {width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff"},
 });

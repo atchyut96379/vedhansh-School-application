@@ -1,5 +1,10 @@
 export type NamedRecord = { id: string; name: string };
-export type FamilyStudent = NamedRecord & { has_photo: boolean };
+export type FamilyStudent = NamedRecord & {
+  admission_number: string;
+  grade: string | null;
+  section_name: string | null;
+  has_photo: boolean;
+};
 export type School = NamedRecord & { role: string };
 export type Context = {
   account_id: string;
