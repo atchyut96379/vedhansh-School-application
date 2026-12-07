@@ -1,7 +1,10 @@
-import {useEffect, useMemo, useState} from "react";
-import {ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View} from "react-native";
+import {useEffect, useMemo, useState, type ComponentProps} from "react";
+import {ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, TextInput, View} from "react-native";
+import {MaterialCommunityIcons} from "@expo/vector-icons";
+import {useAndroidBack} from "./android-back";
+import * as SecureStore from "expo-secure-store";
 import {
-  type Announcement, type ChildOverview, type ClassPost, type HomeworkRecord, type NamedRecord, type StudyMaterial, announcementPublication, attendanceLabels, createClient, homeworkReminderLabel, homeworkStatus, lessonTime, materialKinds, newStudyMaterials, weekdays,
+  type Announcement, type ChildOverview, type ClassPost, type FamilyStudent, type HomeworkRecord, type StudyMaterial, announcementPublication, attendanceLabels, createClient, homeworkReminderLabel, homeworkStatus, lessonTime, materialKinds, newStudyMaterials, weekdays,
 } from "@vedhansh/api-client";
 
 import {PortalAttachment} from "./portal-attachment";
@@ -14,11 +17,17 @@ import {MobileConcerns} from "./concerns";
 import {MobileCalendar} from "./school-calendar";
 
 type Theme = {ink: string; muted: string; panel: string; border: string};
+const introSlides = [
+  ["Stay connected", "See announcements, messages, and updates from the school in one place."],
+  ["Stay informed", "Follow the diary, assignments, events, and examinations for your child."],
+  ["Track progress", "Open attendance, report cards, and published exam results."],
+  ["Fee and school services", "Pay the fee balance, request a gate pass, and check transport, library, and health records."],
+];
 const message = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
 
-export function MobileFamily({base, token, theme, studentLogin}: {base: string; token: string; theme: Theme; studentLogin: boolean}) {
+export function MobileFamily({base, token, theme, studentLogin, accountId}: {base: string; token: string; theme: Theme; studentLogin: boolean; accountId: string}) {
   const api = useMemo(() => createClient(base, token), [base, token]);
-  const [children, setChildren] = useState<NamedRecord[]>();
+  const [children, setChildren] = useState<FamilyStudent[]>();
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
@@ -29,19 +38,32 @@ export function MobileFamily({base, token, theme, studentLogin}: {base: string; 
   }, [api]);
 
   const [screen, setScreen] = useState("");
-  const [intro, setIntro] = useState(0);
-  const slides = [
-    ["Stay connected", "See announcements, messages, and updates from the school in one place."],
-    ["Stay informed", "Follow the diary, assignments, events, and examinations for your child."],
-    ["Track progress", "Open attendance, report cards, and published exam results."],
-    ["Fee and school services", "Pay the fee balance, request a gate pass, and check transport, library, and health records."],
-  ];
+  const [intro, setIntro] = useState<number | null>(null);
+  const introKey = "vedhansh_intro_" + accountId;
+  useEffect(() => {
+    let active = true;
+    SecureStore.getItemAsync(introKey).then(seen => { if (active) setIntro(seen ? introSlides.length : 0); })
+      .catch(() => { if (active) setIntro(0); });
+    return () => { active = false; };
+  }, [introKey]);
+  function finishIntro() {
+    void SecureStore.setItemAsync(introKey, "1");
+    setIntro(introSlides.length);
+  }
+  const onIntro = intro !== null && intro < introSlides.length;
+  useAndroidBack(onIntro ? intro > 0 : Boolean(screen) || (Boolean(selected) && (children?.length ?? 0) > 1), () => {
+    if (intro !== null && intro < introSlides.length) setIntro(current => (current ?? 1) - 1);
+    else if (screen) setScreen("");
+    else setSelected("");
+  });
+  const slides = introSlides;
+  if (intro === null) return <ActivityIndicator accessibilityLabel="Loading introduction"/>;
   if (intro < slides.length) return <View style={[styles.card, {backgroundColor: theme.panel, borderColor: theme.border}]}>
     <Text accessibilityRole="header" style={[styles.title, {color: theme.ink}]}>{slides[intro][0]}</Text>
     <Text style={{color: theme.muted}}>{slides[intro][1]}</Text>
     <View style={{flexDirection: "row", gap: 8}}>
-      <Pressable accessibilityRole="button" onPress={() => setIntro(slides.length)} style={[styles.button, {flex: 1, backgroundColor: "#d7e2f2"}]}><Text style={{fontWeight: "700", textAlign: "center", color: theme.ink}}>Skip</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={() => setIntro(intro + 1)} style={[styles.button, {flex: 1}]}><Text style={styles.buttonText}>{intro === slides.length - 1 ? "Start" : "Next"}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={finishIntro} style={[styles.button, {flex: 1, backgroundColor: "#d7e2f2"}]}><Text style={{fontWeight: "700", textAlign: "center", color: theme.ink}}>Skip</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => intro === slides.length - 1 ? finishIntro() : setIntro(intro + 1)} style={[styles.button, {flex: 1}]}><Text style={styles.buttonText}>{intro === slides.length - 1 ? "Start" : "Next"}</Text></Pressable>
     </View>
   </View>;
 
@@ -50,10 +72,15 @@ export function MobileFamily({base, token, theme, studentLogin}: {base: string; 
     {!!error && <Text accessibilityRole="alert" style={{color: theme.ink}}>{error}</Text>}
     {!children && !error && <ActivityIndicator accessibilityLabel="Loading linked students"/>}
     {children?.length === 0 && <Text style={{color: theme.muted}}>Ask the school office to link your student account.</Text>}
-    {!selected && children?.map(child => <Pressable key={child.id} accessibilityRole="button" onPress={() => setSelected(child.id)} style={styles.button}>
-      <Text style={styles.buttonText}>{child.name}</Text>
+    {!selected && children?.map(child => <Pressable key={child.id} accessibilityRole="button" onPress={() => setSelected(child.id)} style={[styles.studentChoice, {borderColor: theme.border}]}>
+      <StudentPortrait child={child} base={base} token={token} theme={theme}/>
+      <Text style={{color: theme.ink, fontWeight: "700", flex: 1}}>{child.name}</Text>
     </Pressable>)}
     {!!selected && <>
+      <View style={styles.studentChoice}>
+        <StudentPortrait child={children?.find(child => child.id === selected)} base={base} token={token} theme={theme}/>
+        <Text style={{color: theme.ink, fontWeight: "800", flex: 1}}>{children?.find(child => child.id === selected)?.name}</Text>
+      </View>
       <Pressable accessibilityRole="button" onPress={() => screen ? setScreen("") : setSelected("")} style={[styles.button, {backgroundColor: "#d7e2f2"}]}>
         <Text style={{color: theme.ink, fontWeight: "700", textAlign: "center"}}>{screen ? "Home" : "Change student"}</Text>
       </Pressable>
@@ -63,26 +90,26 @@ export function MobileFamily({base, token, theme, studentLogin}: {base: string; 
   </View>;
 }
 
-const tileMarks: Record<string, {glyph: string; color: string; wash: string}> = {
-  almanac: {glyph: "Ab", color: "#1d4e89", wash: "#dbeafe"},
-  calendar: {glyph: "Ev", color: "#2451a6", wash: "#e4ecff"},
-  wall: {glyph: "Wa", color: "#6d28d9", wash: "#ede9fe"},
-  circulars: {glyph: "Ci", color: "#b45309", wash: "#ffedd5"},
-  announcements: {glyph: "An", color: "#c2410c", wash: "#ffedd5"},
-  assignments: {glyph: "As", color: "#6b3fa0", wash: "#f3e8ff"},
-  diary: {glyph: "Di", color: "#1d6b8a", wash: "#d9f3fb"},
-  gate: {glyph: "Gp", color: "#155e75", wash: "#cffafe"},
-  attendance: {glyph: "At", color: "#1f7a4d", wash: "#def8ea"},
-  health: {glyph: "He", color: "#be123c", wash: "#ffe4e6"},
-  timetable: {glyph: "Tt", color: "#1e40af", wash: "#dbeafe"},
-  other: {glyph: "Op", color: "#0f766e", wash: "#ccfbf1"},
-  fees: {glyph: "Fe", color: "#166534", wash: "#dcfce7"},
-  exams: {glyph: "Ex", color: "#6d28d9", wash: "#ede9fe"},
-  reports: {glyph: "Rc", color: "#a16207", wash: "#fef3c7"},
-  transport: {glyph: "Tr", color: "#1e40af", wash: "#dbeafe"},
-  library: {glyph: "Li", color: "#7c3aed", wash: "#ede9fe"},
-  concerns: {glyph: "Co", color: "#9f1239", wash: "#ffe4e6"},
-  feedback: {glyph: "Fb", color: "#0f766e", wash: "#ccfbf1"},
+const tileMarks: Record<string, {icon: ComponentProps<typeof MaterialCommunityIcons>["name"]; color: string; wash: string}> = {
+  almanac: {icon: "book-open-variant", color: "#1d4e89", wash: "#dbeafe"},
+  calendar: {icon: "calendar-month", color: "#2451a6", wash: "#e4ecff"},
+  wall: {icon: "message-text", color: "#6d28d9", wash: "#ede9fe"},
+  circulars: {icon: "bullhorn", color: "#b45309", wash: "#ffedd5"},
+  announcements: {icon: "bell", color: "#c2410c", wash: "#ffedd5"},
+  assignments: {icon: "notebook-edit", color: "#6b3fa0", wash: "#f3e8ff"},
+  diary: {icon: "notebook", color: "#1d6b8a", wash: "#d9f3fb"},
+  gate: {icon: "door", color: "#155e75", wash: "#cffafe"},
+  attendance: {icon: "clipboard-check", color: "#1f7a4d", wash: "#def8ea"},
+  health: {icon: "heart-pulse", color: "#be123c", wash: "#ffe4e6"},
+  timetable: {icon: "clock-outline", color: "#1e40af", wash: "#dbeafe"},
+  other: {icon: "cash-multiple", color: "#0f766e", wash: "#ccfbf1"},
+  fees: {icon: "wallet", color: "#166534", wash: "#dcfce7"},
+  exams: {icon: "school", color: "#6d28d9", wash: "#ede9fe"},
+  reports: {icon: "certificate", color: "#a16207", wash: "#fef3c7"},
+  transport: {icon: "bus-school", color: "#1e40af", wash: "#dbeafe"},
+  library: {icon: "bookshelf", color: "#7c3aed", wash: "#ede9fe"},
+  concerns: {icon: "alert-circle-outline", color: "#9f1239", wash: "#ffe4e6"},
+  feedback: {icon: "thumb-up", color: "#0f766e", wash: "#ccfbf1"},
 };
 
 const mobileGroups: {title: string; tiles: [string, string][]}[] = [
@@ -94,16 +121,25 @@ const mobileGroups: {title: string; tiles: [string, string][]}[] = [
   {title: "Help", tiles: [["Raise a concern", "concerns"], ["Help us improve", "feedback"]]},
 ];
 
+function StudentPortrait({child, base, token, theme}: {child?: FamilyStudent; base: string; token: string; theme: Theme}) {
+  const letter = child?.name.slice(0, 1) ?? "?";
+  if (!child?.has_photo) return <View style={[styles.portrait, {backgroundColor: "#d9f4ec"}]}><Text style={{color: "#185e56", fontWeight: "800"}}>{letter}</Text></View>;
+  return <Image accessibilityIgnoresInvertColors source={{
+    uri: base + "/student-photo?" + new URLSearchParams({student_id: child.id}).toString(),
+    headers: {Authorization: "Bearer " + token},
+  }} style={styles.portrait}/>;
+}
+
 function ParentHome({theme, open}: {theme: Theme; open: (screen: string) => void}) {
   return <>
     {mobileGroups.map(group => <View key={group.title} style={{gap: 8}}>
       <Text accessibilityRole="header" style={[styles.heading, {color: "#294fa3"}]}>{group.title}</Text>
       <View style={{flexDirection: "row", flexWrap: "wrap", gap: 8}}>
         {group.tiles.map(([label, id]) => {
-          const mark = tileMarks[id] ?? {glyph: label.slice(0, 1), color: "#1d4e89", wash: "#dbeafe"};
+          const mark = tileMarks[id] ?? {icon: "shape" as const, color: "#1d4e89", wash: "#dbeafe"};
           return <Pressable key={id} accessibilityRole="button" onPress={() => open(id)} style={{width: "31%", minHeight: 96, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 8, justifyContent: "center", alignItems: "center", gap: 6}}>
-            <View style={{width: 36, height: 36, borderRadius: 12, backgroundColor: mark.wash, alignItems: "center", justifyContent: "center"}}>
-              <Text style={{color: mark.color, fontWeight: "800"}}>{mark.glyph}</Text>
+            <View style={{width: 40, height: 40, borderRadius: 12, backgroundColor: mark.wash, alignItems: "center", justifyContent: "center"}}>
+              <MaterialCommunityIcons name={mark.icon} size={24} color={mark.color}/>
             </View>
             <Text style={{color: theme.ink, fontWeight: "700", textAlign: "center", fontSize: 12}}>{label}</Text>
           </Pressable>;
@@ -200,6 +236,7 @@ export function MobileStudyMaterials({base, token, theme, student}: {
   const [chapter, setChapter] = useState("");
   const [marking, setMarking] = useState("");
   const [showNew, setShowNew] = useState(false);
+  useAndroidBack(showNew, () => setShowNew(false));
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -294,6 +331,7 @@ function MobileNoticeList({items, circulars, base, token, theme, acknowledge}: {
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [showDateFilters, setShowDateFilters] = useState(false);
+  useAndroidBack(showDateFilters, () => setShowDateFilters(false));
   const term = search.trim().toLowerCase();
   const years = Array.from(new Set(items.flatMap(item => item.publish_on ? [item.publish_on.slice(0, 4)] : [])))
     .sort().reverse().map(value => ({label: value, value}));
@@ -378,6 +416,7 @@ function MobileHomework({post, submission, theme, submit}: {
   post: ClassPost; submission?: HomeworkRecord; theme: Theme; submit?: (response: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
+  useAndroidBack(editing, () => setEditing(false));
   const [response, setResponse] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -425,4 +464,6 @@ const styles = StyleSheet.create({
   button: {minHeight: 44, backgroundColor: "#294fa3", borderRadius: 10, padding: 10, justifyContent: "center"},
   selected: {backgroundColor: "#166d62"},
   buttonText: {color: "#fff", fontWeight: "700", textAlign: "center"},
+  studentChoice: {minHeight: 56, borderWidth: 1, borderColor: "transparent", borderRadius: 14, padding: 8, flexDirection: "row", alignItems: "center", gap: 10},
+  portrait: {width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center"},
 });

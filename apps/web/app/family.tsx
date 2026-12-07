@@ -3,7 +3,7 @@
 import {type FormEvent, useEffect, useState} from "react";
 import { Award, Bell, BookMarked, BookOpen, Bus, CalendarDays, CalendarRange, ClipboardCheck, Clock, DoorOpen, HeartPulse, Images, Library, Megaphone, MessageCircleWarning, MessagesSquare, NotebookPen, Receipt, ThumbsUp, Wallet, type LucideIcon } from "lucide-react";
 import {
-  type ChildOverview, type GuardianSetup, type NamedRecord, type createClient, attendanceLabels, homeworkReminderLabel, lessonTime, weekdays,
+  type ChildOverview, type FamilyStudent, type GuardianSetup, type createClient, attendanceLabels, homeworkReminderLabel, lessonTime, weekdays,
 } from "@vedhansh/api-client";
 import {FamilyHomework} from "./homework";
 import { ClassPostList } from "./classwork";
@@ -135,16 +135,22 @@ const parentGroups: {title: string; tiles: [string, string][]}[] = [
   {title: "Help", tiles: [["Raise a concern", "concerns"], ["Help us improve", "feedback"]]},
 ];
 
-export function FamilyPanel({api, schoolName, studentLogin}: {api: Client; schoolName: string; studentLogin: boolean}) {
-  const [children, setChildren] = useState<NamedRecord[]>();
+function StudentFace({child}: {child: FamilyStudent}) {
+  if (!child.has_photo) return <span className="student-face" aria-hidden="true">{child.name.slice(0, 1)}</span>;
+  return <img className="student-face" alt="" src={"/api/school/student-photo?" + new URLSearchParams({student_id: child.id})}/>;
+}
+
+export function FamilyPanel({api, schoolName, studentLogin, accountId}: {api: Client; schoolName: string; studentLogin: boolean; accountId: string}) {
+  const [children, setChildren] = useState<FamilyStudent[]>();
   const [selected, setSelected] = useState("");
   const [screen, setScreen] = useState("");
   const [intro, setIntro] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const introKey = "vedhansh-intro:" + accountId;
 
   useEffect(() => {
-    if (!sessionStorage.getItem("vedhansh-parent-intro")) setIntro(0);
-  }, []);
+    if (!localStorage.getItem(introKey)) setIntro(0);
+  }, [introKey]);
   useEffect(() => {
     let active = true;
     api.family().then(rows => { if (active) setChildren(rows); })
@@ -152,15 +158,20 @@ export function FamilyPanel({api, schoolName, studentLogin}: {api: Client; schoo
     return () => { active = false; };
   }, [api]);
 
+  function finishIntro() {
+    localStorage.setItem(introKey, "1");
+    setIntro(null);
+  }
+
   if (intro !== null) return <section className="card intro-slide">
     <img className="login-logo" src="/mark.svg" alt="Vedhansh Schools"/>
     <p className="eyebrow">Vedhansh Schools</p>
     <h2>{introSlides[intro][0]}</h2>
     <p>{introSlides[intro][1]}</p>
     <div className="intro-actions">
-      <button className="secondary" type="button" onClick={() => { sessionStorage.setItem("vedhansh-parent-intro", "1"); setIntro(null); }}>Skip</button>
+      <button className="secondary" type="button" onClick={finishIntro}>Skip</button>
       <button className="primary" type="button" onClick={() => {
-        if (intro === introSlides.length - 1) { sessionStorage.setItem("vedhansh-parent-intro", "1"); setIntro(null); }
+        if (intro === introSlides.length - 1) finishIntro();
         else setIntro(intro + 1);
       }}>{intro === introSlides.length - 1 ? "Start" : "Next"}</button>
     </div>
@@ -174,14 +185,15 @@ export function FamilyPanel({api, schoolName, studentLogin}: {api: Client; schoo
     <p className="eyebrow">{schoolName}</p>
     <h2>Choose a student</h2>
     <div className="child-cards">{children.map(child => <button key={child.id} type="button" onClick={() => setSelected(child.id)}>
-      <strong>{child.name}</strong><span aria-hidden="true">→</span>
+      <StudentFace child={child}/><strong>{child.name}</strong>
     </button>)}</div>
   </section>;
 
-  const studentName = children.find(child => child.id === selected)?.name ?? "";
+  const student = children.find(child => child.id === selected);
+  const studentName = student?.name ?? "";
   return <div className="attendance-workspace">
     <div className="card" style={{display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center"}}>
-      <div><p className="eyebrow">{schoolName}</p><h2>{screen ? parentGroups.flatMap(group => group.tiles).find(([, id]) => id === screen)?.[0] : studentName}</h2></div>
+      <div className="student-line">{student && <StudentFace child={student}/>}<div><p className="eyebrow">{schoolName}</p><h2>{screen ? parentGroups.flatMap(group => group.tiles).find(([, id]) => id === screen)?.[0] : studentName}</h2></div></div>
       <button className="secondary" type="button" onClick={() => screen ? setScreen("") : setSelected("")}>{screen ? "Home" : "Change student"}</button>
     </div>
     {!screen && <div className="parent-home">{parentGroups.map(group => <section key={group.title} className="parent-group">

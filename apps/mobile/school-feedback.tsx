@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from "react";
+import {useAndroidBack} from "./android-back";
 import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from "react-native";
 import {type SchoolFeedback, type SchoolFeedbackInput, createClient, schoolFeedbackKinds} from "@vedhansh/api-client";
 
@@ -16,6 +17,10 @@ export function MobileFeedback({base, token, theme}: {base: string; token: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useAndroidBack(open || !!active, () => {
+    if (open) setOpen(false);
+    else setActive("");
+  });
   useEffect(() => {
     let mounted = true;
     api.schoolFeedback().then(rows => { if (mounted) setItems(rows); })

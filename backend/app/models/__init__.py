@@ -621,6 +621,14 @@ class GalleryImage(Base):
     content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
+class StudentPhoto(Base):
+    __tablename__ = "student_photos"
+    student_id: Mapped[UUID] = mapped_column(ForeignKey("students.id"), primary_key=True)
+    institution_id: Mapped[UUID] = mapped_column(ForeignKey("institutions.id"))
+    media_type: Mapped[str] = mapped_column(String(32))
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+
+
 class PhotoConsent(Base):
     __tablename__ = "photo_consents"
     student_id: Mapped[UUID] = mapped_column(ForeignKey("students.id"), primary_key=True)

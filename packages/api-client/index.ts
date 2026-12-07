@@ -1,6 +1,8 @@
 export type NamedRecord = { id: string; name: string };
+export type FamilyStudent = NamedRecord & { has_photo: boolean };
 export type School = NamedRecord & { role: string };
 export type Context = {
+  account_id: string;
   name: string;
   institution: School;
   institutions: School[];
@@ -17,7 +19,7 @@ export type StudentInput = {
   year_id: string;
 };
 export type Student = StudentInput & {id: string; section_id: string | null};
-export type DirectoryStudent = Student & {grade: string | null; section_name: string | null};
+export type DirectoryStudent = Student & {grade: string | null; section_name: string | null; has_photo: boolean};
 export type StudentDirectory = {items: DirectoryStudent[]; total: number};
 export type ClassInput = {name: string; branch_id: string; year_id: string};
 export type ClassRecord = ClassInput & {id: string};
@@ -365,8 +367,9 @@ export function createClient(base: string, token?: string) {
       }
       return request<StudentDirectory>("/student-directory?" + query);
     },
-    addStudent: (student: Omit<StudentInput, "admission_number"> & {admission_number?: string}) =>
+    addStudent: (student: Omit<StudentInput, "admission_number"> & {admission_number?: string; photo_data?: string}) =>
       request<Student>("/students", "POST", student),
+    saveStudentPhoto: (student_id: string, photo_data: string) => request<void>("/student-photo", "PUT", {student_id, photo_data}),
     academicSetup: () => request<AcademicSetup>("/academic-setup"),
     addClass: (classroom: ClassInput) => request<ClassRecord>("/classes", "POST", classroom),
     addSection: (name: string, class_id: string) => request<SectionRecord>("/sections", "POST", {name, class_id}),
@@ -382,7 +385,7 @@ export function createClient(base: string, token?: string) {
     addGuardian: (guardian: {name: string; email: string; password: string}) => request<SchoolAccountRecord>("/guardians", "POST", guardian),
     guardianSetup: () => request<GuardianSetup>("/guardian-setup"),
     linkGuardian: (link: GuardianLink) => request<void>("/guardian-link", "PUT", link),
-    family: () => request<NamedRecord[]>("/family"),
+    family: () => request<FamilyStudent[]>("/family"),
     child: (student_id: string) => request<ChildOverview>("/family/child?" + new URLSearchParams({student_id})),
     classPosts: (section_id: string) => request<ClassPost[]>("/class-posts?" + new URLSearchParams({section_id})),
     homeworkRoster: (post_id: string) => request<HomeworkRosterRow[]>("/homework-submissions?" + new URLSearchParams({post_id})),

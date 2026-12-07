@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
+import { useAndroidBack } from "../android-back";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SvgXml } from "react-native-svg";
@@ -13,7 +14,7 @@ import {MobileEmployeeAttendance, MobileStudentLeave} from "../student-leave";
 import {MobileGatePass} from "../gate-pass";
 import {MobileCalendar} from "../school-calendar";
 
-const base = process.env.EXPO_PUBLIC_API_URL;
+const base = process.env.EXPO_PUBLIC_API_URL ?? "https://vedhansh-school-api.calmhill-4a2ee1b5.centralindia.azurecontainerapps.io/api/v1";
 const tokenKey = "vedhansh_session";
 
 export default function Home() {
@@ -25,14 +26,16 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [switching, setSwitching] = useState(false);
-  const [showAttendance, setShowAttendance] = useState(false);
-  const [showTimetable, setShowTimetable] = useState(false);
-  const [showAnnouncements, setShowAnnouncements] = useState(false);
-  const [showCirculars, setShowCirculars] = useState(false);
-  const [showMaterials, setShowMaterials] = useState(false);
-  const [showCalendar, setShowCalendar] = useState(false);
-  const [showLeave, setShowLeave] = useState(false);
-  const [showGate, setShowGate] = useState(false);
+  const [panels, setPanels] = useState<string[]>([]);
+  const panelOpen = (id: string) => panels.includes(id);
+  function togglePanel(id: string) {
+    setPanels(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  }
+  function closePanels() { setPanels([]); }
+  useAndroidBack(panels.length > 0 || switching, () => {
+    if (panels.length > 0) setPanels(current => current.slice(0, -1));
+    else setSwitching(false);
+  });
   const dark = useColorScheme() === "dark";
   const background = dark ? "#111c32" : "#f2f6fb";
   const panel = dark ? "#1a2b45" : "#ffffff";
@@ -102,7 +105,7 @@ export default function Home() {
       </View>
       {!!error && <Text accessibilityRole="alert" style={[styles.error, {color: dark ? "#ffb3ba" : "#8f2431"}]}>{error}</Text>}
       {!ready ? <ActivityIndicator accessibilityLabel="Loading school workspace"/> : school && token ? <>
-        {guardian ? (base && <MobileFamily key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} studentLogin={school.institution.role === "demo_student"}/>) : <>
+        {guardian ? (base && <MobileFamily key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} studentLogin={school.institution.role === "demo_student"} accountId={school.account_id}/>) : <>
         <Text accessibilityRole="header" style={[styles.heading, {color: ink}]}>School at a glance</Text>
         <View style={styles.metrics}>{[["Students",school.student_count],["Branches",school.branches.length],["Academic years",school.years.length],["Classes",school.class_count],["Sections",school.section_count]].map(([label,count]) =>
           <View key={label} style={[styles.card, styles.metric, {backgroundColor: panel, borderColor: border}]}>
@@ -116,41 +119,34 @@ export default function Home() {
             await api.switchSchool(institution.id);
             setSchool(await api.context());
             setSwitching(false);
-            setShowAttendance(false);
-            setShowTimetable(false);
-            setShowAnnouncements(false);
-            setShowCirculars(false);
-            setShowMaterials(false);
-            setShowCalendar(false);
-            setShowLeave(false);
-            setShowGate(false);
+            closePanels();
           }), busy || institution.id === school.institution.id)}</View>)}
         {button("Refresh overview", () => void run(async origin => setSchool(await createClient(origin, token).context())))}
         {!guardian && <>
-        {button(showAnnouncements ? "Close announcements" : "Open announcements", () => setShowAnnouncements(!showAnnouncements))}
-        {showAnnouncements && base && <MobileStaffAnnouncements key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
+        {button(panelOpen("announcements") ? "Close announcements" : "Open announcements", () => togglePanel("announcements"))}
+        {panelOpen("announcements") && base && <MobileStaffAnnouncements key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
         {school.institution.role === "school_admin" && <>
-          {button(showGate ? "Close gate passes" : "Open gate passes", () => setShowGate(!showGate))}
-          {showGate && base && <MobileGatePass key={school.institution.id} base={base} token={token} theme={{ink, muted, border}} admin/>}
+          {button(panelOpen("gate") ? "Close gate passes" : "Open gate passes", () => togglePanel("gate"))}
+          {panelOpen("gate") && base && <MobileGatePass key={school.institution.id} base={base} token={token} theme={{ink, muted, border}} admin/>}
         </>}
-        {button(showLeave ? "Close employee leave" : "Open employee leave", () => setShowLeave(!showLeave))}
-        {showLeave && base && <View key={school.institution.id} style={{gap: 12}}>
+        {button(panelOpen("leave") ? "Close employee leave" : "Open employee leave", () => togglePanel("leave"))}
+        {panelOpen("leave") && base && <View key={school.institution.id} style={{gap: 12}}>
           <MobileStudentLeave base={base} token={token} theme={{ink, muted, border}} employee/>
           <MobileEmployeeAttendance base={base} token={token} theme={{ink, muted, border}}/>
         </View>}
-        {button(showCalendar ? "Close calendar" : "Open calendar", () => setShowCalendar(!showCalendar))}
-        {showCalendar && base && <MobileCalendar key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
-        {button(showCirculars ? "Close circulars" : "Open circulars", () => setShowCirculars(!showCirculars))}
-        {showCirculars && base && <MobileStaffAnnouncements key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} circulars/>}
+        {button(panelOpen("calendar") ? "Close calendar" : "Open calendar", () => togglePanel("calendar"))}
+        {panelOpen("calendar") && base && <MobileCalendar key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
+        {button(panelOpen("circulars") ? "Close circulars" : "Open circulars", () => togglePanel("circulars"))}
+        {panelOpen("circulars") && base && <MobileStaffAnnouncements key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} circulars/>}
         {["school_admin", "teacher"].includes(school.institution.role) && <>
-          {button(showMaterials ? "Close study materials" : "Open study materials", () => setShowMaterials(!showMaterials))}
-          {showMaterials && base && <MobileStudyMaterials key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
+          {button(panelOpen("materials") ? "Close study materials" : "Open study materials", () => togglePanel("materials"))}
+          {panelOpen("materials") && base && <MobileStudyMaterials key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
         </>}
-        {button(showAttendance ? "Close attendance" : "Open attendance", () => setShowAttendance(!showAttendance))}
-        {showAttendance && base && <MobileAttendance key={school.institution.id} base={base} token={token}
+        {button(panelOpen("attendance") ? "Close attendance" : "Open attendance", () => togglePanel("attendance"))}
+        {panelOpen("attendance") && base && <MobileAttendance key={school.institution.id} base={base} token={token}
           theme={{ink, muted, panel, border}} admin={school.institution.role === "school_admin"}/>}
-        {button(showTimetable ? "Close timetable" : "Open timetable", () => setShowTimetable(!showTimetable))}
-        {showTimetable && base && <MobileTimetable key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
+        {button(panelOpen("timetable") ? "Close timetable" : "Open timetable", () => togglePanel("timetable"))}
+        {panelOpen("timetable") && base && <MobileTimetable key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
         </>}
         {button("Sign out", () => void run(async origin => {
           await createClient(origin, token).logout();
@@ -158,13 +154,7 @@ export default function Home() {
           setToken(undefined);
           setSchool(undefined);
           setSwitching(false);
-          setShowAttendance(false);
-          setShowTimetable(false);
-          setShowAnnouncements(false);
-          setShowCirculars(false);
-          setShowMaterials(false);
-          setShowCalendar(false);
-          setShowLeave(false);
+          closePanels();
         }))}
       </> : <View style={[styles.card, {backgroundColor: panel, borderColor: border}]}>
         <Text accessibilityRole="header" style={[styles.heading, {color: ink}]}>Sign in</Text>

@@ -4,19 +4,32 @@
     "slug": "vedhansh-schools",
     "scheme": "vedhanshschools",
     "version": "1.0.0",
+    "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.vedhanshsolutions.schools",
+      "buildNumber": "1",
       "supportsTablet": true
     },
     "android": {
-      "package": "com.vedhanshsolutions.schools"
+      "package": "com.vedhanshsolutions.schools",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./adaptive-icon.png",
+        "backgroundColor": "#17326f"
+      }
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "776ecbf7-589b-4e26-b4b4-86843ee1149a"
+      }
+    }
   }
 }

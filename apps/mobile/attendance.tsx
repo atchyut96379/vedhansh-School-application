@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from "react";
+import {useAndroidBack} from "./android-back";
 import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from "react-native";
 import {
   attendanceLabels, type AttendancePeriod, type AttendanceRow, type AttendanceSection, type AttendanceStatus,
@@ -12,6 +13,7 @@ export function MobileAttendance({base, token, theme, admin}: {base: string; tok
   const api = useMemo(() => createClient(base, token), [base, token]);
   const [sections, setSections] = useState<AttendanceSection[]>();
   const [selected, setSelected] = useState<AttendanceSection>();
+  useAndroidBack(!!selected, () => setSelected(undefined));
   const [day, setDay] = useState(localDate);
   const [error, setError] = useState("");
 
@@ -87,6 +89,7 @@ function Roster({api, sectionId, day, theme, admin, period}: RosterProps & {peri
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [correcting, setCorrecting] = useState("");
+  useAndroidBack(!!correcting, () => { setCorrecting(""); setProposed(undefined); setReason(""); });
   const [proposed, setProposed] = useState<AttendanceStatus>();
   const [reason, setReason] = useState("");
 

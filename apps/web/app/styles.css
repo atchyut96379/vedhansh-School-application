@@ -135,6 +135,8 @@ nav button[aria-current],nav button:hover,.icon-button:hover{background:var(--ti
 @keyframes tile-pop{0%{transform:scale(1) rotate(0)}40%{transform:scale(1.14) rotate(-8deg)}100%{transform:scale(1) rotate(0)}}
 @media(prefers-reduced-motion:reduce){.brand-mark,.login-logo,.parent-tiles button,.parent-tiles button:hover .tile-mark{animation:none}}
 .child-cards{display:grid;gap:10px}
-.child-cards button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;border:0;border-radius:14px;padding:16px;background:var(--primary);color:#fff;font-weight:750}
+.child-cards button{display:flex;justify-content:flex-start;align-items:center;gap:12px;text-align:left;border:0;border-radius:14px;padding:16px;background:var(--primary);color:#fff;font-weight:750}
+.student-line{display:inline-flex;align-items:center;gap:10px}
+.student-face{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#d9f4ec;color:#185e56;display:inline-grid;place-items:center;font-weight:800;flex:none}
 .intro-slide{display:grid;gap:16px;max-width:520px;margin:auto;text-align:center}
 .intro-actions{display:flex;justify-content:space-between;gap:12px}

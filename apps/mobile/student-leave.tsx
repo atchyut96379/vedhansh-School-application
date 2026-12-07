@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from "react";
+import {useAndroidBack} from "./android-back";
 import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from "react-native";
 import {attendanceLabels, type EmployeeAttendanceRow, type EmployeeLeave, type StudentLeave, type StudentLeaveInput, createClient, leaveDecisionLabels, leaveKinds} from "@vedhansh/api-client";
 
@@ -14,6 +15,7 @@ export function MobileStudentLeave({base, token, student, guardian = false, empl
   const api = useMemo(() => createClient(base, token), [base, token]);
   const [rows, setRows] = useState<(StudentLeave | EmployeeLeave)[]>();
   const [open, setOpen] = useState(false);
+  useAndroidBack(open, () => setOpen(false));
   const [kind, setKind] = useState<StudentLeaveInput["kind"]>("Sick");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");

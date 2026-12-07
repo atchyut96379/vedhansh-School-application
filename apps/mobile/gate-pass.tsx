@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from "react";
+import {useAndroidBack} from "./android-back";
 import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from "react-native";
 import {type GatePass, type GatePassInput, createClient, gatePassTypes, gateTime} from "@vedhansh/api-client";
 
@@ -17,6 +18,7 @@ export function MobileGatePass({base, token, theme, student, admin = false}: {
   const [rows, setRows] = useState<GatePass[]>();
   const [tab, setTab] = useState<keyof typeof groups>(admin ? "pending" : "approved");
   const [open, setOpen] = useState(false);
+  useAndroidBack(open, () => setOpen(false));
   const [kind, setKind] = useState<GatePassInput["request_type"]>("Pickup");
   const [person, setPerson] = useState("");
   const [relationship, setRelationship] = useState("");

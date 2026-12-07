@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 const cookie = "vedhansh_session";
 const allowed = new Set([
   "POST session", "DELETE session", "PUT session/institution", "GET context",
-  "POST branches", "POST years", "GET students", "POST students",
+  "POST branches", "POST years", "GET students", "POST students", "PUT student-photo", "GET student-photo",
   "GET student-directory",
   "GET academic-setup", "POST classes", "POST sections", "PUT enrollment",
   "GET staff-setup", "POST teachers", "PUT teacher-assignment",
@@ -58,7 +58,7 @@ async function handle(request: NextRequest, context: {params: Promise<{ path: st
   const token = request.cookies.get(cookie)?.value;
   const isStudyUpload = path === "study-materials" && request.method === "PUT";
   const hasAttachment = isStudyUpload || (request.method !== "GET" &&
-    ["admission-documents", "homework-submission", "class-posts", "announcements", "school-events", "concerns", "student-leave", "employee-leave", "gallery-images"].includes(path));
+    ["admission-documents", "homework-submission", "class-posts", "announcements", "school-events", "concerns", "student-leave", "employee-leave", "gallery-images", "students", "student-photo"].includes(path));
   const requestLimit = (isStudyUpload ? 14 : 3) * 1024 * 1024;
   if (hasAttachment && Number(request.headers.get("content-length")) > requestLimit) {
     return NextResponse.json({detail: isStudyUpload ? "Choose an MP4 video up to 10 MB or a document up to 2 MB"
@@ -78,7 +78,7 @@ async function handle(request: NextRequest, context: {params: Promise<{ path: st
   } catch {
     return NextResponse.json({detail: "The school service is unavailable. Try again shortly."}, {status: 503});
   }
-  if ((path === "report-card-pdf" || path === "reports/fees.csv" || path === "admission-document" || path === "homework-file" || path === "class-post-attachment" || path === "announcement-attachment" || path === "study-material-file" || path === "school-event-attachment" || path === "concern-attachment" || path === "student-leave-attachment" || path === "employee-leave-attachment" || path === "gallery-image") && upstream.ok) {
+  if ((path === "report-card-pdf" || path === "reports/fees.csv" || path === "admission-document" || path === "homework-file" || path === "class-post-attachment" || path === "announcement-attachment" || path === "study-material-file" || path === "school-event-attachment" || path === "concern-attachment" || path === "student-leave-attachment" || path === "employee-leave-attachment" || path === "gallery-image" || path === "student-photo") && upstream.ok) {
     return new NextResponse(upstream.body, {headers: {
       "Content-Type": upstream.headers.get("content-type") ?? "application/octet-stream",
       "Content-Disposition": upstream.headers.get("Content-Disposition") ?? "attachment",

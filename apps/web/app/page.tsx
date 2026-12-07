@@ -141,7 +141,7 @@ export default function School() {
       <span className="avatar" title={context.name}>{context.name.slice(0, 1)}</span>
     </div></header>
     {feedback}
-    {guardian && <FamilyPanel key={context.institution.id} api={api} schoolName={context.institution.name} studentLogin={studentLogin}/>}
+    {guardian && <FamilyPanel key={context.institution.id} api={api} schoolName={context.institution.name} studentLogin={studentLogin} accountId={context.account_id}/>}
     {section === "Guardians" && admin && <GuardiansPanel key={context.institution.id} api={api}/>}
     {section === "Admissions" && admin && <AdmissionsPanel key={context.institution.id} api={api} context={context} academic={academic} refresh={refresh}/>}
     {section === "Attendance" && <AttendancePanel key={context.institution.id} api={api} admin={admin}/>}

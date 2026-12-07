@@ -30,7 +30,7 @@ from app.models import (
     ATTENDANCE_STATUSES, AcademicYear, Account, AdmissionApplication, AdmissionDocument, Announcement, AnnouncementRead, AttendanceCorrection, Branch,
     ClassPost, ConcernTicket, ConcernUpdate, DailyAttendance, DemoStudentLogin,
     EmployeeAttendance, EmployeeLeave, Enrollment, Exam, ExamMark, FeeAdjustment, FeeCharge, FeePayment, GatePass, GuardianStudent, HomeworkSubmission,
-    Institution, LoginSession, Membership, PeriodAttendance, ReportCard, SchoolClass, SchoolEvent, SchoolEventResponse, SchoolFeedback, Section, Student, StudentLeave, StudyMaterial, StudyMaterialRead, TeacherSection, TimetableLesson,
+    Institution, LoginSession, Membership, PeriodAttendance, ReportCard, SchoolClass, SchoolEvent, SchoolEventResponse, SchoolFeedback, Section, Student, StudentLeave, StudentPhoto, StudyMaterial, StudyMaterialRead, TeacherSection, TimetableLesson,
 )
 
 app = FastAPI(title="Vedhansh Schools API", version="1.0.0")
@@ -64,6 +64,10 @@ class StudentInput(Named):
     admission_number: Admission | None = None
     branch_id: UUID
     year_id: UUID
+
+
+class StudentCreate(StudentInput):
+    photo_data: str | None = None
 
 
 class StudentRecord(StudentInput):
@@ -107,6 +111,7 @@ class School(NamedRecord):
 
 
 class Context(BaseModel):
+    account_id: UUID
     name: str
     institution: School
     institutions: list[School]
@@ -132,6 +137,8 @@ def digest(token: str):
 
 
 def demo_login_enabled(db: Session, request: Request):
+    if os.getenv("ENABLE_ADMISSION_NUMBER_LOGIN") == "1":
+        return True
     return (
         os.getenv("ENABLE_LOCAL_DEMO_STUDENT_LOGIN") == "1"
         and db.get_bind().dialect.name == "sqlite"
@@ -252,14 +259,14 @@ def context(db: DB, auth: Auth):
     _, account, school, membership = auth
     if membership.role in {"guardian", "demo_student"}:
         current = School(id=school.id, name=school.name, role=membership.role)
-        return Context(name=account.name, institution=current,
+        return Context(account_id=account.id, name=account.name, institution=current,
                        institutions=[current] if membership.role == "demo_student" else schools(db, account.id),
                        branches=[], years=[], student_count=0,
                        class_count=0, section_count=0)
     if membership.role not in {"school_admin", "teacher", "coordinator", "principal"}:
         raise HTTPException(403, "School staff access required")
     return Context(
-        name=account.name, institution=School(id=school.id, name=school.name, role=membership.role),
+        account_id=account.id, name=account.name, institution=School(id=school.id, name=school.name, role=membership.role),
         institutions=schools(db, account.id),
         branches=list(db.scalars(select(Branch).where(Branch.institution_id == school.id).order_by(Branch.name))),
         years=list(db.scalars(select(AcademicYear).where(AcademicYear.institution_id == school.id).order_by(AcademicYear.name))),
@@ -300,6 +307,18 @@ def students(db: DB, institution: Admin, offset: int = 0):
 class DirectoryStudent(StudentRecord):
     grade: str | None
     section_name: str | None
+    has_photo: bool = False
+
+
+class FamilyStudent(BaseModel):
+    id: UUID
+    name: str
+    has_photo: bool = False
+
+
+class StudentPhotoInput(BaseModel):
+    student_id: UUID
+    photo_data: str
 
 
 class StudentDirectory(BaseModel):
@@ -317,7 +336,9 @@ def student_directory(
 ):
     query = (
         select(Student.id, Student.name, Student.admission_number, Student.branch_id, Student.year_id,
-               Enrollment.section_id, SchoolClass.name.label("grade"), Section.name.label("section_name"))
+               Enrollment.section_id, SchoolClass.name.label("grade"), Section.name.label("section_name"),
+               StudentPhoto.student_id.is_not(None).label("has_photo"))
+        .outerjoin(StudentPhoto, StudentPhoto.student_id == Student.id)
         .outerjoin(Enrollment, Enrollment.student_id == Student.id)
         .outerjoin(Section, Section.id == Enrollment.section_id)
         .outerjoin(SchoolClass, SchoolClass.id == Section.class_id)
@@ -346,16 +367,61 @@ def validate_scope(db: Session, institution: UUID, branch_id: UUID, year_id: UUI
             raise HTTPException(422, "Select a branch and academic year from this school")
 
 
+def save_student_photo(db: Session, institution: UUID, student_id: UUID, encoded: str):
+    contents, media_type = decode_document(encoded)
+    if media_type not in {"image/png", "image/jpeg"}:
+        raise HTTPException(422, "Choose a PNG or JPEG photograph")
+    photo = db.get(StudentPhoto, student_id)
+    if photo is None:
+        db.add(StudentPhoto(student_id=student_id, institution_id=institution, media_type=media_type, content=contents))
+    else:
+        photo.media_type = media_type
+        photo.content = contents
+
+
 @app.post("/api/v1/students", status_code=201, response_model=StudentRecord)
-def create_student(body: StudentInput, db: DB, institution: Admin):
+def create_student(body: StudentCreate, db: DB, institution: Admin):
     validate_scope(db, institution, body.branch_id, body.year_id)
     lock_school_for_write(db, institution)
     admission_number = body.admission_number or next_admission_number(db, institution)
     student = Student(institution_id=institution, admission_number=admission_number,
-                      **body.model_dump(exclude={"admission_number"}))
+                      **body.model_dump(exclude={"admission_number", "photo_data"}))
     db.add(student)
+    try:
+        db.flush()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "The record conflicts with existing school data") from error
+    if body.photo_data:
+        save_student_photo(db, institution, student.id, body.photo_data)
     save(db)
     return student
+
+
+@app.put("/api/v1/student-photo", status_code=204)
+def replace_student_photo(body: StudentPhotoInput, db: DB, institution: Admin):
+    student = db.scalar(select(Student).where(Student.id == body.student_id, Student.institution_id == institution))
+    if student is None:
+        raise HTTPException(404, "Student not found")
+    save_student_photo(db, institution, student.id, body.photo_data)
+    save(db)
+
+
+@app.get("/api/v1/student-photo")
+def student_photo(student_id: UUID, db: DB, auth: Auth):
+    role = auth[3].role
+    if role == "school_admin":
+        allowed = db.scalar(select(Student.id).where(Student.id == student_id, Student.institution_id == auth[2].id))
+    elif role in {"guardian", "demo_student"}:
+        allowed = db.execute(portal_students(auth).where(Student.id == student_id)).one_or_none()
+    else:
+        allowed = None
+    photo = db.scalar(select(StudentPhoto).where(StudentPhoto.student_id == student_id).options(undefer(StudentPhoto.content))) if allowed is not None else None
+    if photo is None or photo.institution_id != auth[2].id:
+        raise HTTPException(404, "Photograph not found")
+    return Response(content=photo.content, media_type=photo.media_type, headers={
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline",
+    })
 
 
 def next_admission_number(db: Session, institution: UUID):
@@ -1007,9 +1073,14 @@ def portal_students(auth: StaffSession):
     )
 
 
-@app.get("/api/v1/family", response_model=list[NamedRecord])
+@app.get("/api/v1/family", response_model=list[FamilyStudent])
 def family(db: DB, auth: Auth):
-    return list(db.execute(portal_students(auth).order_by(Student.name, Student.id)).mappings())
+    rows = db.execute(
+        portal_students(auth).add_columns(StudentPhoto.student_id.is_not(None).label("has_photo"))
+        .outerjoin(StudentPhoto, StudentPhoto.student_id == Student.id)
+        .order_by(Student.name, Student.id)
+    ).mappings()
+    return [FamilyStudent(id=row["id"], name=row["name"], has_photo=bool(row["has_photo"])) for row in rows]
 
 
 def approved_leave_register_days(institution: UUID, section_id: UUID, student_id: UUID):

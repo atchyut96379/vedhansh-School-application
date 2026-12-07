@@ -100,6 +100,26 @@ def test_student_creation_and_tenant_boundaries(school_client):
     assert client.put("/api/v1/session/institution", json={"institution_id": other_school}, headers=headers).status_code == 403
 
 
+def test_student_photograph_is_saved_with_the_student(school_client):
+    client, password, _ = school_client
+    headers = auth(client, "admin", password)
+    teacher = auth(client, "teacher", password)
+    branch = client.post("/api/v1/branches", json={"name": "Photo Campus"}, headers=headers).json()["id"]
+    year = client.post("/api/v1/years", json={"name": "2026–27"}, headers=headers).json()["id"]
+    portrait = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    data = {"name": "Portrait Student", "admission_number": "PHOTO1", "year_id": year, "branch_id": branch, "photo_data": portrait}
+    created = client.post("/api/v1/students", json=data, headers=headers)
+    assert created.status_code == 201
+    student_id = created.json()["id"]
+    listed = client.get("/api/v1/student-directory", headers=headers).json()["items"]
+    assert listed[0]["has_photo"] is True
+    photo = client.get("/api/v1/student-photo", params={"student_id": student_id}, headers=headers)
+    assert photo.status_code == 200
+    assert photo.headers["content-type"].startswith("image/png")
+    assert client.get("/api/v1/student-photo", params={"student_id": student_id}, headers=teacher).status_code == 404
+    assert client.put("/api/v1/student-photo", json={"student_id": student_id, "photo_data": "not-a-photo"}, headers=headers).status_code == 422
+
+
 def test_switch_school_rechecks_role(school_client):
     client, password, (first, second) = school_client
     headers = auth(client, "teacher", password)

@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from "react";
+import {useAndroidBack} from "./android-back";
 import {ActivityIndicator, Pressable, StyleSheet, Text, View} from "react-native";
 import {type AttendanceSection, type Lesson, createClient, lessonTime, sectionLabel, weekdays} from "@vedhansh/api-client";
 
@@ -27,6 +28,7 @@ export function MobileTimetable({base, token, theme}: {base: string; token: stri
     return () => { active = false; };
   }, [api, selected]);
 
+  useAndroidBack(!!selected, () => choose(undefined));
   function choose(section?: AttendanceSection) {
     setSelected(section);
     setLessons(undefined);

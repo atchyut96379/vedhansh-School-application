@@ -1,5 +1,6 @@
 import {pickSchoolDocument} from "./pick-school-document";
 import {useEffect, useMemo, useState} from "react";
+import {useAndroidBack} from "./android-back";
 import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from "react-native";
 import {type Concern, type ConcernDetail, type ConcernInput, concernCategories, concernNumber, concernPriorities, createClient}
   from "@vedhansh/api-client";
@@ -14,6 +15,10 @@ export function MobileConcerns({base, token, theme}: {base: string; token: strin
   const [tickets, setTickets] = useState<Concern[]>();
   const [selected, setSelected] = useState<ConcernDetail>();
   const [open, setOpen] = useState(false);
+  useAndroidBack(!!selected || open, () => {
+    if (open) setOpen(false);
+    else setSelected(undefined);
+  });
   const [subject, setSubject] = useState("");
   const [attachment, setAttachment] = useState<{attachment_name: string; attachment_data: string}>();
   const [description, setDescription] = useState("");
