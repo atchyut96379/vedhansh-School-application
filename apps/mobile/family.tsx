@@ -15,6 +15,7 @@ import {MobileFees} from "./fees";
 import {MobileFamilyModules} from "./school-modules";
 import {MobileConcerns} from "./concerns";
 import {MobileCalendar} from "./school-calendar";
+import {SchoolMark} from "./opening";
 
 type Theme = {ink: string; muted: string; panel: string; border: string};
 const introSlides = [
@@ -25,7 +26,7 @@ const introSlides = [
 ];
 const message = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
 
-export function MobileFamily({base, token, theme, studentLogin, accountId}: {base: string; token: string; theme: Theme; studentLogin: boolean; accountId: string}) {
+export function MobileFamily({base, token, theme, studentLogin, accountId, schoolName}: {base: string; token: string; theme: Theme; studentLogin: boolean; accountId: string; schoolName?: string}) {
   const api = useMemo(() => createClient(base, token), [base, token]);
   const [children, setChildren] = useState<FamilyStudent[]>();
   const [selected, setSelected] = useState("");
@@ -71,6 +72,7 @@ export function MobileFamily({base, token, theme, studentLogin, accountId}: {bas
     {!!error && <Text accessibilityRole="alert" style={{color: theme.ink}}>{error}</Text>}
     {!children && !error && <ActivityIndicator accessibilityLabel="Loading linked students"/>}
     {children?.length === 0 && <Text style={{color: theme.muted}}>Ask the school office to link your student account.</Text>}
+    {!selected && !!schoolName && <SchoolMark name={schoolName}/>}
     {!selected && children?.map(child => <Pressable key={child.id} accessibilityRole="button" onPress={() => { setScreen(""); setSelected(child.id); }} style={styles.studentCard}>
       <StudentPortrait child={child} base={base} token={token}/>
       <View style={{flex: 1, gap: 2}}>

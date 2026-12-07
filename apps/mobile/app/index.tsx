@@ -1,7 +1,8 @@
 import * as SecureStore from "expo-secure-store";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAndroidBack } from "../android-back";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from "react-native";
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from "react-native";
+import { OpeningSplash } from "../opening";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SvgXml } from "react-native-svg";
 import { ApiError, type Context, createClient } from "@vedhansh/api-client";
@@ -36,6 +37,16 @@ export default function Home() {
     if (panels.length > 0) setPanels(current => current.slice(0, -1));
     else setSwitching(false);
   });
+  const [splash, setSplash] = useState(true);
+  const splashOpacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      Animated.timing(splashOpacity, {toValue: 0, duration: 420, useNativeDriver: true})
+        .start(() => setSplash(false));
+    }, 1300);
+    return () => clearTimeout(timer);
+  }, [ready, splashOpacity]);
   const dark = useColorScheme() === "dark";
   const background = dark ? "#111c32" : "#f2f6fb";
   const panel = dark ? "#1a2b45" : "#ffffff";
@@ -93,19 +104,20 @@ export default function Home() {
     <Pressable accessibilityRole="button" disabled={disabled} onPress={action}
       style={[styles.button, disabled && {opacity: .55}]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
 
-  return <SafeAreaView style={{flex: 1, backgroundColor: background}}>
+  return <SafeAreaView style={{flex: 1, backgroundColor: guardian ? "#ffffff" : background}}>
+    {guardian && school && <View style={styles.schoolBar}><Text numberOfLines={1} style={styles.schoolBarTitle}>{school.institution.name}</Text></View>}
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-      <View style={styles.brand}><View style={styles.badge}><Text style={styles.buttonText}>V</Text></View><View>
+      {!guardian && <View style={styles.brand}><View style={styles.badge}><Text style={styles.buttonText}>V</Text></View><View>
         <Text style={[styles.brandName, {color: ink}]}>Vedhansh Schools</Text>
-        <Text style={[styles.caption, {color: muted}]}>Educational Institutions</Text></View></View>
-      <View style={styles.hero}>
+        <Text style={[styles.caption, {color: muted}]}>Educational Institutions</Text></View></View>}
+      {!guardian && <View style={styles.hero}>
         {school && <Text style={styles.heroCaption}>{school.institution.name}</Text>}
         <Text accessibilityRole="header" style={styles.title}>{school ? "Welcome, " + school.name.split(" ")[0] + "." : "Welcome back."}</Text>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><SvgXml xml={campus} width="100%" height={170}/></View>
-      </View>
+      </View>}
       {!!error && <Text accessibilityRole="alert" style={[styles.error, {color: dark ? "#ffb3ba" : "#8f2431"}]}>{error}</Text>}
       {!ready ? <ActivityIndicator accessibilityLabel="Loading school workspace"/> : school && token ? <>
-        {guardian ? (base && <MobileFamily key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} studentLogin={school.institution.role === "demo_student"} accountId={school.account_id}/>) : <>
+        {guardian ? (base && <MobileFamily key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} studentLogin={school.institution.role === "demo_student"} accountId={school.account_id} schoolName={school.institution.name}/>) : <>
         <Text accessibilityRole="header" style={[styles.heading, {color: ink}]}>School at a glance</Text>
         <View style={styles.metrics}>{[["Students",school.student_count],["Branches",school.branches.length],["Academic years",school.years.length],["Classes",school.class_count],["Sections",school.section_count]].map(([label,count]) =>
           <View key={label} style={[styles.card, styles.metric, {backgroundColor: panel, borderColor: border}]}>
@@ -164,8 +176,9 @@ export default function Home() {
         <TextInput accessibilityLabel="Password" style={[styles.input, {color: ink, borderColor: border}]} value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" onSubmitEditing={() => { if (email.trim() && password) signIn(); }}/>
         {button(busy ? "Signing in…" : "Sign in", signIn, !base || busy || !email.trim() || !password)}
       </View>}
-      <Text style={{color: muted, textAlign: "center"}}>Powered by Vedhansh Solutions</Text>
+      {!guardian && <Text style={{color: muted, textAlign: "center"}}>Powered by Vedhansh Solutions</Text>}
     </ScrollView>
+    {splash && <Animated.View style={[styles.splash, {opacity: splashOpacity}]}><OpeningSplash name={school?.institution.name ?? "Vedhansh Schools"}/></Animated.View>}
   </SafeAreaView>;
 }
 
@@ -187,4 +200,7 @@ const styles = StyleSheet.create({
   button: {backgroundColor: "#294fa3", borderRadius: 12, padding: 13, alignItems: "center"},
   buttonText: {color: "#fff", fontSize: 16, fontWeight: "700"},
   error: {fontWeight: "600"},
+  splash: {position: "absolute", top: 0, right: 0, bottom: 0, left: 0},
+  schoolBar: {backgroundColor: "#1d4e89", minHeight: 52, justifyContent: "center", paddingHorizontal: 16},
+  schoolBarTitle: {color: "#ffffff", fontSize: 18, fontWeight: "700", textAlign: "center"},
 });
