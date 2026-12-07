@@ -20,6 +20,7 @@ export type Context = {
 export type StudentInput = {
   name: string;
   admission_number: string;
+  mobile?: string | null;
   branch_id: string;
   year_id: string;
 };
@@ -372,9 +373,10 @@ export function createClient(base: string, token?: string) {
       }
       return request<StudentDirectory>("/student-directory?" + query);
     },
-    addStudent: (student: Omit<StudentInput, "admission_number"> & {admission_number?: string; photo_data?: string}) =>
+    addStudent: (student: Omit<StudentInput, "admission_number"> & {admission_number?: string; photo_data?: string; mobile?: string}) =>
       request<Student>("/students", "POST", student),
     saveStudentPhoto: (student_id: string, photo_data: string) => request<void>("/student-photo", "PUT", {student_id, photo_data}),
+    saveStudentMobile: (student_id: string, mobile: string) => request<void>("/student-mobile", "PUT", {student_id, mobile}),
     academicSetup: () => request<AcademicSetup>("/academic-setup"),
     addClass: (classroom: ClassInput) => request<ClassRecord>("/classes", "POST", classroom),
     addSection: (name: string, class_id: string) => request<SectionRecord>("/sections", "POST", {name, class_id}),

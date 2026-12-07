@@ -95,13 +95,15 @@ export function StudentsDirectory({api, context, academic, refresh, openSetup}: 
     {showAdd && (context.branches.length && context.years.length ? <form className="directory-add" onSubmit={event => void mutate(event, async data => {
       const photo = data.get("photo");
       if (!(photo instanceof File) || !photo.size) throw new Error("Choose a student photograph.");
-      await api.addStudent({name: String(data.get("name")),
+      await api.addStudent({name: String(data.get("name")), mobile: String(data.get("mobile")),
         branch_id: String(data.get("branch")), year_id: String(data.get("year")),
         photo_data: await encodeAttachment(photo)});
       setShowAdd(false);
       await refresh();
     }, "Student added.")}>
       <label>Full name<input name="name" maxLength={160} required/></label>
+      <label>Parent mobile<input name="mobile" inputMode="numeric" minLength={10} maxLength={16} required/></label>
+      <p className="muted">Siblings registered with this same mobile number appear together when either admission number is used to sign in.</p>
       <label>Photograph<input name="photo" type="file" accept="image/png,image/jpeg" required/></label>
       <p className="muted">Use a PNG or JPEG up to 2 MB. The admission number is assigned when you save.</p>
       <label>Branch<select name="branch" defaultValue={filters.branch_id || undefined}>
@@ -149,7 +151,7 @@ export function StudentsDirectory({api, context, academic, refresh, openSetup}: 
           {rows.map(student => <Fragment key={student.id}><tr>
             <th scope="row"><span className="student-line">{student.has_photo
               ? <img className="student-face" alt="" src={"/api/school/student-photo?" + new URLSearchParams({student_id: student.id})}/>
-              : <span className="student-face" aria-hidden="true">{student.name.slice(0, 1)}</span>}{student.name}</span></th><td>{student.admission_number}</td><td>{student.section_name ?? "—"}</td>
+              : <span className="student-face" aria-hidden="true">{student.name.slice(0, 1)}</span>}{student.name}{student.mobile ? <span className="muted"> · {student.mobile}</span> : null}</span></th><td>{student.admission_number}</td><td>{student.section_name ?? "—"}</td>
             <td>{branches.get(student.branch_id) ?? "—"}</td><td>{years.get(student.year_id) ?? "—"}</td>
             <td><button className="secondary" disabled={busy} aria-expanded={editing?.id === student.id} aria-label={"Edit placement for " + student.name}
               onClick={() => setEditing(editing?.id === student.id ? undefined : student)}>Edit</button></td>
@@ -159,12 +161,14 @@ export function StudentsDirectory({api, context, academic, refresh, openSetup}: 
               await api.placeStudent(student.id, String(data.get("placement")));
               const photo = data.get("photo");
               if (photo instanceof File && photo.size) await api.saveStudentPhoto(student.id, await encodeAttachment(photo));
+              await api.saveStudentMobile(student.id, String(data.get("mobile")));
               setEditing(undefined);
             }, "Placement saved.")}>
               <label>Grade and section<select name="placement" defaultValue={student.section_id ?? ""} required>
                 <option value="" disabled>Select a section</option>
                 {placementOptions.map(item => <option key={item.id} value={item.id}>{byClass.get(item.class_id)?.name} · {item.name}</option>)}
               </select></label>
+              <label>Parent mobile<input name="mobile" inputMode="numeric" minLength={10} maxLength={16} defaultValue={student.mobile ?? ""} required/></label>
               <label>{student.has_photo ? "Replace photograph" : "Photograph"}<input name="photo" type="file" accept="image/png,image/jpeg"/></label>
               <button className="primary" disabled={busy}>Save placement</button>
             </form> : <form className="placement" onSubmit={event => void mutate(event, async data => {

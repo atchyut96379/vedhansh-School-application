@@ -62,6 +62,7 @@ class NamedRecord(Named):
 
 class StudentInput(Named):
     admission_number: Admission | None = None
+    mobile: Annotated[str, StringConstraints(strip_whitespace=True, max_length=16)] | None = None
     branch_id: UUID
     year_id: UUID
 
@@ -324,6 +325,11 @@ class StudentPhotoInput(BaseModel):
     photo_data: str
 
 
+class StudentMobileInput(BaseModel):
+    student_id: UUID
+    mobile: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=16)]
+
+
 class StudentDirectory(BaseModel):
     items: list[DirectoryStudent]
     total: int
@@ -338,7 +344,7 @@ def student_directory(
     branch_id: UUID | None = None, year_id: UUID | None = None, section_id: UUID | None = None,
 ):
     query = (
-        select(Student.id, Student.name, Student.admission_number, Student.branch_id, Student.year_id,
+        select(Student.id, Student.name, Student.admission_number, Student.mobile, Student.branch_id, Student.year_id,
                Enrollment.section_id, SchoolClass.name.label("grade"), Section.name.label("section_name"),
                StudentPhoto.student_id.is_not(None).label("has_photo"))
         .outerjoin(StudentPhoto, StudentPhoto.student_id == Student.id)
@@ -382,13 +388,27 @@ def save_student_photo(db: Session, institution: UUID, student_id: UUID, encoded
         photo.content = contents
 
 
+def normalize_mobile(value: str | None):
+    digits = re.sub(r"\D", "", value or "")
+    if digits.startswith("91") and len(digits) == 12:
+        digits = digits[2:]
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if not value:
+        return None
+    if not re.fullmatch(r"[6-9][0-9]{9}", digits):
+        raise HTTPException(422, "Enter a 10-digit mobile number")
+    return digits
+
+
 @app.post("/api/v1/students", status_code=201, response_model=StudentRecord)
 def create_student(body: StudentCreate, db: DB, institution: Admin):
     validate_scope(db, institution, body.branch_id, body.year_id)
     lock_school_for_write(db, institution)
     admission_number = body.admission_number or next_admission_number(db, institution)
     student = Student(institution_id=institution, admission_number=admission_number,
-                      **body.model_dump(exclude={"admission_number", "photo_data"}))
+                      mobile=normalize_mobile(body.mobile),
+                      **body.model_dump(exclude={"admission_number", "photo_data", "mobile"}))
     db.add(student)
     try:
         db.flush()
@@ -407,6 +427,15 @@ def replace_student_photo(body: StudentPhotoInput, db: DB, institution: Admin):
     if student is None:
         raise HTTPException(404, "Student not found")
     save_student_photo(db, institution, student.id, body.photo_data)
+    save(db)
+
+
+@app.put("/api/v1/student-mobile", status_code=204)
+def replace_student_mobile(body: StudentMobileInput, db: DB, institution: Admin):
+    student = db.scalar(select(Student).where(Student.id == body.student_id, Student.institution_id == institution))
+    if student is None:
+        raise HTTPException(404, "Student not found")
+    student.mobile = normalize_mobile(body.mobile)
     save(db)
 
 
@@ -1064,9 +1093,13 @@ def change_guardian_link(body: GuardianLink, db: DB, institution: Admin):
 
 def portal_students(auth: StaffSession):
     if auth[3].role == "demo_student":
-        return (
-            select(Student.id, Student.name).join(DemoStudentLogin, DemoStudentLogin.student_id == Student.id)
-            .where(DemoStudentLogin.account_id == auth[1].id, DemoStudentLogin.institution_id == auth[2].id)
+        signed_in = select(DemoStudentLogin.student_id).where(
+            DemoStudentLogin.account_id == auth[1].id, DemoStudentLogin.institution_id == auth[2].id,
+        )
+        shared_mobile = select(Student.mobile).where(Student.id.in_(signed_in), Student.mobile.is_not(None)).limit(1).scalar_subquery()
+        return select(Student.id, Student.name).where(
+            Student.institution_id == auth[2].id,
+            or_(Student.id.in_(signed_in), and_(shared_mobile.is_not(None), Student.mobile == shared_mobile)),
         )
     if auth[3].role != "guardian":
         raise HTTPException(403, "Family or student access required")

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 const cookie = "vedhansh_session";
 const allowed = new Set([
   "POST session", "DELETE session", "PUT session/institution", "GET context",
-  "POST branches", "POST years", "GET students", "POST students", "PUT student-photo", "GET student-photo",
+  "POST branches", "POST years", "GET students", "POST students", "PUT student-photo", "PUT student-mobile", "GET student-photo",
   "GET student-directory",
   "GET academic-setup", "POST classes", "POST sections", "PUT enrollment",
   "GET staff-setup", "POST teachers", "PUT teacher-assignment",

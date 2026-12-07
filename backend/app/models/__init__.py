@@ -73,6 +73,7 @@ class Student(Base):
     institution_id: Mapped[UUID] = mapped_column(ForeignKey("institutions.id"))
     name: Mapped[str] = mapped_column(String(160))
     admission_number: Mapped[str] = mapped_column(String(40))
+    mobile: Mapped[str | None] = mapped_column(String(10))
     branch_id: Mapped[UUID] = mapped_column(Uuid)
     year_id: Mapped[UUID] = mapped_column(Uuid)
 

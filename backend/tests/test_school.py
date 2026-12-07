@@ -120,6 +120,52 @@ def test_student_photograph_is_saved_with_the_student(school_client):
     assert client.put("/api/v1/student-photo", json={"student_id": student_id, "photo_data": "not-a-photo"}, headers=headers).status_code == 422
 
 
+def test_same_mobile_lists_siblings_for_either_admission_number(school_client, monkeypatch):
+    client, password, _ = school_client
+    headers = auth(client, "admin", password)
+    branch = client.post("/api/v1/branches", json={"name": "Sibling Campus"}, headers=headers).json()["id"]
+    year = client.post("/api/v1/years", json={"name": "2026–27"}, headers=headers).json()["id"]
+
+    def add(name, admission, mobile):
+        result = client.post("/api/v1/students", headers=headers, json={
+            "name": name, "admission_number": admission, "mobile": mobile, "branch_id": branch, "year_id": year,
+        })
+        assert result.status_code == 201, result.text
+        return result.json()["id"]
+
+    elder = add("Elder Sibling", "26VES9001", "9999999999")
+    younger = add("Younger Sibling", "26VES9002", "+91 99999 99999")
+    other = add("Different Family", "26VES9003", "9888888888")
+    open_db = contextmanager(app.dependency_overrides[get_db])
+    with open_db() as db, db.begin():
+        for student_id, admission in ((elder, "26VES9001"), (younger, "26VES9002"), (other, "26VES9003")):
+            record = db.get(Student, UUID(student_id))
+            account = Account(name=record.name, email=admission.lower() + "@students.invalid", password_hash=hasher.hash(password))
+            db.add(account)
+            db.flush()
+            db.add(Membership(account_id=account.id, institution_id=record.institution_id, role="demo_student"))
+            db.flush()
+            db.add(DemoStudentLogin(account_id=account.id, student_id=record.id, institution_id=record.institution_id,
+                                    branch_id=record.branch_id, year_id=record.year_id))
+    monkeypatch.setenv("ENABLE_LOCAL_DEMO_STUDENT_LOGIN", "1")
+
+    def names(admission):
+        session = client.post("/api/v1/session", json={"email": admission, "password": admission})
+        assert session.status_code == 200, session.text
+        token = {"Authorization": "Bearer " + session.json()["token"]}
+        family = client.get("/api/v1/family", headers=token)
+        assert family.status_code == 200
+        return token, [item["name"] for item in family.json()]
+
+    elder_token, elder_names = names("26VES9001")
+    _, younger_names = names("26VES9002")
+    _, other_names = names("26VES9003")
+    assert elder_names == younger_names == ["Elder Sibling", "Younger Sibling"]
+    assert other_names == ["Different Family"]
+    assert client.get("/api/v1/family/child", headers=elder_token, params={"student_id": younger}).status_code == 200
+    assert client.get("/api/v1/family/child", headers=elder_token, params={"student_id": other}).status_code == 404
+
+
 def test_switch_school_rechecks_role(school_client):
     client, password, (first, second) = school_client
     headers = auth(client, "teacher", password)
