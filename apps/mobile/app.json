@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Vedhansh Schools",
+    "slug": "vedhansh-schools",
+    "scheme": "vedhanshschools",
+    "version": "1.0.0",
+    "icon": "./icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.vedhanshsolutions.schools",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.vedhanshsolutions.schools"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sharing"
+    ]
+  }
+}

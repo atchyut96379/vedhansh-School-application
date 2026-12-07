@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160" role="img" aria-labelledby="gateTitle">
+  <title id="gateTitle">School gate and pickup badge</title>
+  <rect width="280" height="160" rx="18" fill="#e8f1fb"/>
+  <rect x="28" y="36" width="16" height="96" rx="4" fill="#1d4e89"/>
+  <rect x="236" y="36" width="16" height="96" rx="4" fill="#1d4e89"/>
+  <rect x="36" y="48" width="208" height="8" rx="4" fill="#1d4e89"/>
+  <path d="M52 56v68M70 56v68M88 56v68M192 56v68M210 56v68M228 56v68" stroke="#2a6f97" stroke-width="4"/>
+  <rect x="96" y="62" width="88" height="62" rx="6" fill="#f7fbff" stroke="#1d4e89" stroke-width="4"/>
+  <circle cx="140" cy="86" r="14" fill="#e0b84a"/>
+  <path d="M134 86h12M140 80v12" stroke="#1d4e89" stroke-width="2"/>
+  <rect x="118" y="108" width="44" height="8" rx="4" fill="#1aa6a6"/>
+</svg>

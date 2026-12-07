@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.expo/
+dist/
+.env
+.env.local
+.local-credentials.txt
+*.tsbuildinfo
+__pycache__/
+.venv/
+.pytest_cache/
+*.db

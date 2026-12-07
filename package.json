@@ -1,0 +1,1 @@
+{"name":"vedhansh-schools","private":true,"workspaces":["apps/*","packages/api-client"],"scripts":{"web":"npm run dev -w @vedhansh/web","mobile":"npm run start -w @vedhansh/mobile","build":"npm run build -w @vedhansh/web","check":"npm run check --workspaces --if-present"}}
