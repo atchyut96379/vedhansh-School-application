@@ -26,7 +26,7 @@ const introSlides = [
 ];
 const message = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
 
-export function MobileFamily({base, token, theme, studentLogin, accountId, schoolName}: {base: string; token: string; theme: Theme; studentLogin: boolean; accountId: string; schoolName?: string}) {
+export function MobileFamily({base, token, theme, studentLogin, accountId, schoolName, moduleRequest, clearModuleRequest}: {base: string; token: string; theme: Theme; studentLogin: boolean; accountId: string; schoolName?: string; moduleRequest?: string; clearModuleRequest?: () => void}) {
   const api = useMemo(() => createClient(base, token), [base, token]);
   const [children, setChildren] = useState<FamilyStudent[]>();
   const [selected, setSelected] = useState("");
@@ -40,6 +40,13 @@ export function MobileFamily({base, token, theme, studentLogin, accountId, schoo
 
   const [screen, setScreen] = useState("");
   const [intro, setIntro] = useState<number | null>(null);
+  useEffect(() => {
+    if (!moduleRequest || !children?.length) return;
+    setSelected(current => current || children[0].id);
+    setScreen(moduleRequest);
+    setIntro(introSlides.length);
+    clearModuleRequest?.();
+  }, [moduleRequest, children, clearModuleRequest]);
   const introKey = "vedhansh_intro_" + accountId;
   useEffect(() => {
     let active = true;
@@ -115,7 +122,7 @@ const tileMarks: Record<string, {icon: ComponentProps<typeof MaterialCommunityIc
   feedback: {icon: "thumb-up", color: "#0f766e", wash: "#ccfbf1"},
 };
 
-const mobileGroups: {title: string; tiles: [string, string][]}[] = [
+export const studentModules: {title: string; tiles: [string, string][]}[] = [
   {title: "Communication", tiles: [["Almanac", "almanac"], ["Event calendar", "calendar"], ["Student wall", "wall"], ["Circular", "circulars"], ["Announcements", "announcements"], ["Assignments", "assignments"], ["Class diary", "diary"]]},
   {title: "School services", tiles: [["Gate pass", "gate"], ["Attendance", "attendance"], ["Health", "health"], ["Timetable", "timetable"]]},
   {title: "Finance", tiles: [["Other payments", "other"], ["Fee details", "fees"]]},
@@ -135,7 +142,7 @@ function StudentPortrait({child, base, token}: {child?: FamilyStudent; base: str
 
 function ParentHome({theme, open}: {theme: Theme; open: (screen: string) => void}) {
   return <>
-    {mobileGroups.map(group => <View key={group.title} style={{gap: 8}}>
+    {studentModules.map(group => <View key={group.title} style={{gap: 8}}>
       <Text accessibilityRole="header" style={[styles.heading, {color: "#294fa3"}]}>{group.title}</Text>
       <View style={{flexDirection: "row", flexWrap: "wrap", gap: 8}}>
         {group.tiles.map(([label, id]) => {

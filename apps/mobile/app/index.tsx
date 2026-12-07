@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAndroidBack } from "../android-back";
 import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from "react-native";
 import { OpeningSplash } from "../opening";
@@ -9,7 +9,7 @@ import { ApiError, type Context, createClient } from "@vedhansh/api-client";
 import { campus } from "../campus";
 import { MobileAttendance } from "../attendance";
 import { MobileTimetable } from "../timetable";
-import { MobileFamily, MobileStaffAnnouncements, MobileStudyMaterials } from "../family";
+import { MobileFamily, MobileStaffAnnouncements, MobileStudyMaterials, studentModules } from "../family";
 
 import {MobileEmployeeAttendance, MobileStudentLeave} from "../student-leave";
 import {MobileGatePass} from "../gate-pass";
@@ -27,14 +27,18 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [switching, setSwitching] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [moduleRequest, setModuleRequest] = useState("");
+  const clearModuleRequest = useCallback(() => setModuleRequest(""), []);
   const [panels, setPanels] = useState<string[]>([]);
   const panelOpen = (id: string) => panels.includes(id);
   function togglePanel(id: string) {
     setPanels(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
   }
   function closePanels() { setPanels([]); }
-  useAndroidBack(panels.length > 0 || switching, () => {
-    if (panels.length > 0) setPanels(current => current.slice(0, -1));
+  useAndroidBack(menuOpen || panels.length > 0 || switching, () => {
+    if (menuOpen) setMenuOpen(false);
+    else if (panels.length > 0) setPanels(current => current.slice(0, -1));
     else setSwitching(false);
   });
   const [splash, setSplash] = useState(true);
@@ -100,12 +104,31 @@ export default function Home() {
     });
   }
 
+  function signOut() {
+    if (!token) return;
+    setMenuOpen(false);
+    void run(async origin => {
+      await createClient(origin, token).logout();
+      await SecureStore.deleteItemAsync(tokenKey);
+      setToken(undefined);
+      setSchool(undefined);
+      setSwitching(false);
+      closePanels();
+    });
+  }
+
   const button = (label: string, action: () => void, disabled = busy) =>
     <Pressable accessibilityRole="button" disabled={disabled} onPress={action}
       style={[styles.button, disabled && {opacity: .55}]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
 
   return <SafeAreaView style={{flex: 1, backgroundColor: guardian ? "#ffffff" : background}}>
-    {guardian && school && <View style={styles.schoolBar}><Text numberOfLines={1} style={styles.schoolBarTitle}>{school.institution.name}</Text></View>}
+    {guardian && school && <View style={styles.schoolBar}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={() => setMenuOpen(true)} style={styles.menuButton}>
+        <View style={styles.menuLine}/><View style={styles.menuLine}/><View style={styles.menuLine}/>
+      </Pressable>
+      <Text numberOfLines={1} style={styles.schoolBarTitle}>{school.institution.name}</Text>
+      <View style={styles.menuButton}/>
+    </View>}
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       {!guardian && <View style={styles.brand}><View style={styles.badge}><Text style={styles.buttonText}>V</Text></View><View>
         <Text style={[styles.brandName, {color: ink}]}>Vedhansh Schools</Text>
@@ -117,7 +140,7 @@ export default function Home() {
       </View>}
       {!!error && <Text accessibilityRole="alert" style={[styles.error, {color: dark ? "#ffb3ba" : "#8f2431"}]}>{error}</Text>}
       {!ready ? <ActivityIndicator accessibilityLabel="Loading school workspace"/> : school && token ? <>
-        {guardian ? (base && <MobileFamily key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} studentLogin={school.institution.role === "demo_student"} accountId={school.account_id} schoolName={school.institution.name}/>) : <>
+        {guardian ? (base && <MobileFamily key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}} studentLogin={school.institution.role === "demo_student"} accountId={school.account_id} schoolName={school.institution.name} moduleRequest={moduleRequest} clearModuleRequest={clearModuleRequest}/>) : <>
         <Text accessibilityRole="header" style={[styles.heading, {color: ink}]}>School at a glance</Text>
         <View style={styles.metrics}>{[["Students",school.student_count],["Branches",school.branches.length],["Academic years",school.years.length],["Classes",school.class_count],["Sections",school.section_count]].map(([label,count]) =>
           <View key={label} style={[styles.card, styles.metric, {backgroundColor: panel, borderColor: border}]}>
@@ -160,14 +183,7 @@ export default function Home() {
         {button(panelOpen("timetable") ? "Close timetable" : "Open timetable", () => togglePanel("timetable"))}
         {panelOpen("timetable") && base && <MobileTimetable key={school.institution.id} base={base} token={token} theme={{ink, muted, panel, border}}/>}
         </>}
-        {button("Sign out", () => void run(async origin => {
-          await createClient(origin, token).logout();
-          await SecureStore.deleteItemAsync(tokenKey);
-          setToken(undefined);
-          setSchool(undefined);
-          setSwitching(false);
-          closePanels();
-        }))}
+        {button("Sign out", signOut)}
       </> : <View style={[styles.card, {backgroundColor: panel, borderColor: border}]}>
         <Text accessibilityRole="header" style={[styles.heading, {color: ink}]}>Sign in</Text>
         <Text style={{color: muted}}>Email or admission number</Text>
@@ -178,6 +194,22 @@ export default function Home() {
       </View>}
       {!guardian && <Text style={{color: muted, textAlign: "center"}}>Powered by Vedhansh Solutions</Text>}
     </ScrollView>
+    {menuOpen && school && <View style={styles.drawerLayer}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setMenuOpen(false)} style={styles.drawerShade}/>
+      <View style={styles.drawer}>
+        <Text style={styles.drawerSchool}>{school.institution.name}</Text>
+        <Text style={styles.drawerName}>{school.name}</Text>
+        <ScrollView contentContainerStyle={styles.drawerList}>
+          {studentModules.map(group => <View key={group.title}>
+            <Text style={styles.drawerGroup}>{group.title}</Text>
+            {group.tiles.map(([label, id]) => <Pressable key={id} accessibilityRole="button" onPress={() => { setModuleRequest(id); setMenuOpen(false); }} style={styles.drawerItem}>
+              <Text style={styles.drawerItemText}>{label}</Text>
+            </Pressable>)}
+          </View>)}
+          <Pressable accessibilityRole="button" onPress={signOut} style={styles.drawerItem}><Text style={styles.drawerItemText}>Sign out</Text></Pressable>
+        </ScrollView>
+      </View>
+    </View>}
     {splash && <Animated.View style={[styles.splash, {opacity: splashOpacity}]}><OpeningSplash name={school?.institution.name ?? "Vedhansh Schools"}/></Animated.View>}
   </SafeAreaView>;
 }
@@ -201,6 +233,17 @@ const styles = StyleSheet.create({
   buttonText: {color: "#fff", fontSize: 16, fontWeight: "700"},
   error: {fontWeight: "600"},
   splash: {position: "absolute", top: 0, right: 0, bottom: 0, left: 0},
-  schoolBar: {backgroundColor: "#1d4e89", minHeight: 52, justifyContent: "center", paddingHorizontal: 16},
-  schoolBarTitle: {color: "#ffffff", fontSize: 18, fontWeight: "700", textAlign: "center"},
+  schoolBar: {backgroundColor: "#1d4e89", minHeight: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 4},
+  schoolBarTitle: {flex: 1, color: "#ffffff", fontSize: 18, fontWeight: "700", textAlign: "center"},
+  menuButton: {width: 48, height: 48, alignItems: "center", justifyContent: "center", gap: 5},
+  menuLine: {width: 18, height: 2, borderRadius: 1, backgroundColor: "#ffffff"},
+  drawerLayer: {position: "absolute", top: 0, right: 0, bottom: 0, left: 0, flexDirection: "row"},
+  drawerShade: {position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(17, 28, 50, 0.45)"},
+  drawer: {width: 280, maxWidth: "82%", height: "100%", backgroundColor: "#ffffff", paddingTop: 28, paddingHorizontal: 20},
+  drawerList: {paddingBottom: 28, gap: 4},
+  drawerGroup: {color: "#1d4e89", fontSize: 13, fontWeight: "800", marginTop: 12},
+  drawerSchool: {color: "#1d4e89", fontSize: 20, fontWeight: "800"},
+  drawerName: {color: "#52647b", fontSize: 15, marginBottom: 12},
+  drawerItem: {minHeight: 48, justifyContent: "center"},
+  drawerItemText: {color: "#17294d", fontSize: 16, fontWeight: "700"},
 });
