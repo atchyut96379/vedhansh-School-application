@@ -1120,7 +1120,10 @@ def test_demo_student_sign_in_is_local_and_scoped(school_client, monkeypatch):
     assert result.status_code == 200
     headers = {"Authorization": "Bearer " + result.json()["token"]}
     assert client.get(base + "context", headers=headers).json()["institution"]["role"] == "demo_student"
-    assert client.get(base + "family", headers=headers).json() == [{"id": student, "name": "Demo Student"}]
+    assert client.get(base + "family", headers=headers).json() == [{
+        "id": student, "name": "Demo Student", "admission_number": "26VES0001",
+        "grade": None, "section_name": None, "has_photo": False,
+    }]
     assert client.get(base + "family/child", headers=headers, params={"student_id": other}).status_code == 404
     assert client.get(base + "student-directory", headers=headers).status_code == 403
     grade = create("classes", **scope, name="Grade 1")

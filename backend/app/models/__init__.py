@@ -66,6 +66,7 @@ class Student(Base):
     __table_args__ = (
         UniqueConstraint("institution_id", "admission_number"),
         Index("ix_students_scope_id", "institution_id", "branch_id", "year_id", "id", unique=True),
+        Index("ix_students_institution_mobile", "institution_id", "mobile"),
         ForeignKeyConstraint(["institution_id", "branch_id"], ["branches.institution_id", "branches.id"]),
         ForeignKeyConstraint(["institution_id", "year_id"], ["academic_years.institution_id", "academic_years.id"]),
     )
